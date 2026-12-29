@@ -747,19 +747,17 @@ static int yolo_im2col_q8_hwc(const float *x, int C, int H, int W,
 #if ST_HAVE_RVV
                     const size_t vmaxf = __riscv_vsetvlmax_e32m1();
                     vfloat32m1_t vm1 = __riscv_vfmv_v_f_f32m1(0.0f, vmaxf);
-                    size_t lastvl = 1;
                     for (int ic = 0; ic < C; ic += (int)vmaxf) {
                         const size_t rem = (size_t)(C - ic);
                         const size_t vl = __riscv_vsetvl_e32m1(rem < vmaxf ? rem : vmaxf);
-                        lastvl = vl;
                         vfloat32m1_t v = __riscv_vle32_v_f32m1(src + ic, vl);
                         __riscv_vse32_v_f32m1(dst + ic, v, vl);
-                        vm1 = __riscv_vfmax_vv_f32m1(
-                                  vm1, __riscv_vfabs_v_f32m1(v, vl), vl);
+                        vm1 = __riscv_vfmax_vv_f32m1_tu(
+                                  vm1, vm1, __riscv_vfabs_v_f32m1(v, vl), vl);
                     }
                     t = __riscv_vfmv_f_s_f32m1_f32(
                             __riscv_vfredmax_vs_f32m1_f32m1(
-                                vm1, __riscv_vfmv_v_f_f32m1(0.0f, vmaxf), lastvl));
+                                vm1, __riscv_vfmv_v_f_f32m1(0.0f, vmaxf), vmaxf));
 #else
                     for (int ic = 0; ic < C; ic++) {
                         float v = src[ic];
